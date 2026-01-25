@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>My Offered Rides - Share the Ride</title>
+  
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  
+  <style>
+    main.container { padding: 48px 20px; min-height: 100vh; max-width: 900px; margin: 0 auto; }
+    .page-header { margin-bottom: 30px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+    .page-header h1 { font-size: 2rem; font-weight: 800; margin-bottom: 8px; }
+    .page-header p { color: rgba(255,255,255,0.7); }
+    
+    .ride-card {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.04);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    
+    .ride-card.cancelled {
+      opacity: 0.6;
+      border-color: rgba(255,0,0,0.3);
+    }
+    
+    .ride-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 16px;
+    }
+    
+    .route-info h3 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    
+    .route-info .meta {
+      color: rgba(255,255,255,0.6);
+      font-size: 13px;
+    }
+    
+    .status-badge {
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    
+    .status-active {
+      background: rgba(0, 255, 0, 0.2);
+      color: #4ade80;
+    }
+    
+    .status-cancelled {
+      background: rgba(255, 0, 0, 0.2);
+      color: #ff6b6b;
+    }
+    
+    .status-completed {
+      background: rgba(139, 92, 246, 0.2);
+      color: #a78bfa;
+    }
+    
+    .ride-details {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+      padding: 16px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 8px;
+    }
+    
+    .detail-item label {
+      display: block;
+      font-size: 11px;
+      color: rgba(255,255,255,0.5);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    
+    .detail-item span {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    
+    .passengers-section {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+    }
+    
+    .passengers-section h4 {
+      font-size: 14px;
+      color: #00D4FF;
+      margin-bottom: 12px;
+    }
+    
+    .passenger-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+    
+    .passenger-info {
+      font-size: 14px;
+    }
+    
+    .passenger-info .name {
+      font-weight: 600;
+    }
+    
+    .passenger-info .phone {
+      color: rgba(255,255,255,0.6);
+      font-size: 12px;
+    }
+    
+    .ride-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+      margin-top: 16px;
+    }
+    
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: rgba(255,255,255,0.5);
+    }
+    
+    .empty-state h3 {
+      font-size: 1.5rem;
+      margin-bottom: 12px;
+      color: rgba(255,255,255,0.7);
+    }
+    
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: rgba(255,255,255,0.6);
+    }
+    
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+    
+    .tab-btn {
+      padding: 10px 20px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      color: rgba(255,255,255,0.7);
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    
+    .tab-btn.active {
+      background: rgba(0, 212, 255, 0.2);
+      border-color: #00D4FF;
+      color: #00D4FF;
+    }
+    
+    .tab-btn:hover {
+      background: rgba(255,255,255,0.1);
+    }
+    
+    /* Map modal */
+    .map-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.8);
+      z-index: 1000;
+      padding: 40px;
+    }
+    
+    .map-modal.active {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .map-modal-content {
+      background: rgba(20, 20, 32, 0.95);
+      border-radius: 16px;
+      padding: 24px;
+      width: 100%;
+      max-width: 800px;
+      max-height: 90vh;
+      overflow: auto;
+    }
+    
+    .map-modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    
+    .map-modal-header h3 {
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+    
+    .close-modal {
+      background: none;
+      border: none;
+      color: white;
+      font-size: 24px;
+      cursor: pointer;
+    }
+    
+    #modalMap {
+      height: 400px;
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Share<span class="accent">the</span>Ride</div>
+    <div class="top-actions">
+      <a class="btn ghost small" href="my-bookings.html">My Bookings</a>
+      <a class="btn ghost small" href="index.html">Home</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1>My Offered Rides</h1>
+        <p>Manage the rides you're offering</p>
+      </div>
+      <a href="offer.html" class="btn primary">+ Offer New Ride</a>
+    </div>
+    
+    <div class="tabs">
+      <button class="tab-btn active" onclick="filterRides('all')">All</button>
+      <button class="tab-btn" onclick="filterRides('active')">Active</button>
+      <button class="tab-btn" onclick="filterRides('cancelled')">Cancelled</button>
+    </div>
+    
+    <div id="ridesList">
+      <div class="loading">Loading your rides...</div>
+    </div>
+  </main>
+
+  <!-- Map Modal -->
+  <div id="mapModal" class="map-modal">
+    <div class="map-modal-content">
+      <div class="map-modal-header">
+        <h3 id="modalTitle">Route Map</h3>
+        <button class="close-modal" onclick="closeMapModal()">&times;</button>
+      </div>
+      <div id="modalMap"></div>
+    </div>
+  </div>
+
+  <script>
+    let allRides = [];
+    let currentFilter = 'all';
+    let modalMap = null;
+    
+    // Check authentication
+    document.addEventListener('DOMContentLoaded', function() {
+      const token = localStorage.getItem('token');
+      const isLoggedIn = localStorage.getItem('isLoggedIn');
+      
+      if (!token && !isLoggedIn) {
+        alert('Please login to view your rides');
+        window.location.href = 'login.html';
+        return;
+      }
+      
+      loadMyRides();
+    });
+    
+    async function loadMyRides() {
+      const token = localStorage.getItem('token');
+      const headers = { 'Content-Type': 'application/json' };
+      
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      
+      try {
+        const response = await fetch('/api/my-rides', { headers });
+        
+        if (response.status === 401) {
+          alert('Session expired. Please login again.');
+          localStorage.clear();
+          window.location.href = 'login.html';
+          return;
+        }
+        
+        allRides = await response.json();
+        renderRides();
+      } catch (error) {
+        console.error('Error loading rides:', error);
+        document.getElementById('ridesList').innerHTML = `
+          <div class="empty-state">
+            <h3>Error Loading Rides</h3>
+            <p>Please try refreshing the page.</p>
+          </div>
+        `;
+      }
+    }
+    
+    function filterRides(filter) {
+      currentFilter = filter;
+      
+      // Update tab buttons
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+      });
+      event.target.classList.add('active');
+      
+      renderRides();
+    }
+    
+    function renderRides() {
+      const container = document.getElementById('ridesList');
+      
+      let filtered = allRides;
+      if (currentFilter === 'active') {
+        filtered = allRides.filter(r => r.status === 'active');
+      } else if (currentFilter === 'cancelled') {
+        filtered = allRides.filter(r => r.status === 'cancelled_by_driver');
+      }
+      
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <h3>No Rides Found</h3>
+            <p>${currentFilter === 'all' ? 'You haven\'t offered any rides yet.' : 'No rides in this category.'}</p>
+            <a href="offer.html" class="btn primary" style="margin-top: 20px;">Offer a Ride</a>
+          </div>
+        `;
+        return;
+      }
+      
+      container.innerHTML = filtered.map(ride => {
+        const isCancelled = ride.status === 'cancelled_by_driver';
+        const statusClass = isCancelled ? 'cancelled' : '';
+        const statusBadgeClass = ride.status === 'active' ? 'status-active' :
+                                 ride.status === 'completed' ? 'status-completed' : 'status-cancelled';
+        
+        const statusText = ride.status === 'active' ? 'Active' :
+                          ride.status === 'completed' ? 'Completed' :
+                          ride.status === 'cancelled_by_driver' ? 'Cancelled' : ride.status;
+        
+        const timeStr = ride.time ? new Date(ride.time).toLocaleString() : 'Not specified';
+        const priceStr = ride.pricePerSeat ? `₹${ride.pricePerSeat}` : 'Free';
+        const createdOn = new Date(ride.createdAt).toLocaleDateString();
+        
+        // Count confirmed bookings
+        const confirmedBookings = (ride.bookings || []).filter(b => b.status === 'confirmed');
+        
+        return `
+          <div class="ride-card ${statusClass}">
+            <div class="ride-header">
+              <div class="route-info">
+                <h3>${ride.start} → ${ride.end}</h3>
+                <div class="meta">Created on ${createdOn}</div>
+              </div>
+              <span class="status-badge ${statusBadgeClass}">${statusText}</span>
+            </div>
+            
+            <div class="ride-details">
+              <div class="detail-item">
+                <label>Date & Time</label>
+                <span>${timeStr}</span>
+              </div>
+              <div class="detail-item">
+                <label>Price</label>
+                <span>${priceStr}</span>
+              </div>
+              <div class="detail-item">
+                <label>Seats Left</label>
+                <span>${ride.seatsLeft} / ${ride.totalSeats}</span>
+              </div>
+              <div class="detail-item">
+                <label>Passengers</label>
+                <span>${confirmedBookings.length}</span>
+              </div>
+              ${ride.car ? `
+              <div class="detail-item">
+                <label>Vehicle</label>
+                <span>${ride.car}</span>
+              </div>
+              ` : ''}
+            </div>
+            
+            ${confirmedBookings.length > 0 ? `
+            <div class="passengers-section">
+              <h4>Passengers (${confirmedBookings.length})</h4>
+              ${confirmedBookings.map(booking => `
+                <div class="passenger-item">
+                  <div class="passenger-info">
+                    <div class="name">${booking.passengerName || 'Guest'}</div>
+                    ${booking.passengerPhone ? `<div class="phone">${booking.passengerPhone}</div>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+            ` : ''}
+            
+            <div class="ride-actions">
+              ${ride.startLat ? `
+                <button class="btn secondary" onclick="showRouteMap('${ride.id}')">View Route</button>
+              ` : ''}
+              ${ride.status === 'active' ? `
+                <button class="btn secondary" style="color: #ff6b6b; border-color: rgba(255,0,0,0.3);" onclick="cancelRide('${ride.id}')">Cancel Ride</button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+    
+    async function cancelRide(rideId) {
+      const ride = allRides.find(r => r.id === rideId);
+      const passengerCount = (ride?.passengers || []).length;
+      
+      let confirmMsg = 'Are you sure you want to cancel this ride?';
+      if (passengerCount > 0) {
+        confirmMsg += ` This will also cancel ${passengerCount} booking(s) made by passengers.`;
+      }
+      
+      if (!confirm(confirmMsg)) {
+        return;
+      }
+      
+      const token = localStorage.getItem('token');
+      const headers = { 'Content-Type': 'application/json' };
+      
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      
+      try {
+        const response = await fetch(`/api/rides/${rideId}/cancel`, {
+          method: 'POST',
+          headers
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok && data.success) {
+          alert('Ride cancelled successfully');
+          loadMyRides();
+        } else {
+          alert(data.error || 'Failed to cancel ride');
+        }
+      } catch (error) {
+        console.error('Error cancelling ride:', error);
+        alert('Network error. Please try again.');
+      }
+    }
+    
+    function showRouteMap(rideId) {
+      const ride = allRides.find(r => r.id === rideId);
+      if (!ride || !ride.startLat) return;
+      
+      document.getElementById('modalTitle').textContent = `${ride.start} → ${ride.end}`;
+      document.getElementById('mapModal').classList.add('active');
+      
+      // Initialize map after modal is visible
+      setTimeout(() => {
+        if (!modalMap) {
+          modalMap = L.map('modalMap', { zoomControl: false }).setView([ride.startLat, ride.startLng], 12);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+          }).addTo(modalMap);
+          L.control.zoom({ position: 'bottomright' }).addTo(modalMap);
+        }
+        
+        // Clear previous layers
+        modalMap.eachLayer(layer => {
+          if (layer instanceof L.Marker || layer instanceof L.Polyline) {
+            modalMap.removeLayer(layer);
+          }
+        });
+        
+        // Re-add tile layer if removed
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(modalMap);
+        
+        // Add markers
+        const startMarker = L.marker([ride.startLat, ride.startLng]).addTo(modalMap)
+          .bindPopup(`<b>Start:</b> ${ride.start}`);
+        const endMarker = L.marker([ride.endLat, ride.endLng]).addTo(modalMap)
+          .bindPopup(`<b>End:</b> ${ride.end}`);
+        
+        // Draw route using OSRM
+        drawRoute(ride.startLat, ride.startLng, ride.endLat, ride.endLng);
+        
+        // Fit bounds
+        const bounds = L.latLngBounds([[ride.startLat, ride.startLng], [ride.endLat, ride.endLng]]);
+        modalMap.fitBounds(bounds, { padding: [50, 50] });
+        
+        modalMap.invalidateSize();
+      }, 100);
+    }
+    
+    async function drawRoute(startLat, startLng, endLat, endLng) {
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson`;
+        const res = await fetch(url);
+        const data = await res.json();
+        
+        if (data.routes && data.routes[0]) {
+          const coords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+          L.polyline(coords, { color: '#00D4FF', weight: 5, opacity: 0.8 }).addTo(modalMap);
+        }
+      } catch (e) {
+        console.warn('Could not draw route:', e);
+      }
+    }
+    
+    function closeMapModal() {
+      document.getElementById('mapModal').classList.remove('active');
+    }
+    
+    // Close modal on outside click
+    document.getElementById('mapModal').addEventListener('click', function(e) {
+      if (e.target === this) closeMapModal();
+    });
+  </script>
+
+  <script src="emergency.js"></script>
+</body>
+</html>
+

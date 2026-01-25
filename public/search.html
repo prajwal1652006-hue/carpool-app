@@ -1,0 +1,621 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Find Rides</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    main.container{ padding: 64px 20px; min-height:100vh; background: linear-gradient(180deg, rgba(0,0,0,0.05), transparent); }
+    .card { background: rgba(255,255,255,0.02); border-radius:12px; padding:18px; margin-bottom:12px; border:1px solid rgba(255,255,255,0.03); }
+    .meta { color:var(--muted); font-size:13px; }
+    .join { float:right; }
+    
+    /* Search Form */
+    .search-form {
+      background: rgba(255,255,255,0.02);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+    
+    .search-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    
+    .search-col {
+      flex: 1;
+    }
+    
+    .search-col input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.04);
+      color: #fff;
+    }
+    
+    .search-col label {
+      display: block;
+      margin-bottom: 6px;
+      color: #00D4FF;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    
+    /* Map Container */
+    .map-wrapper {
+      position: relative;
+    }
+    
+    #map { 
+      width: 100%; 
+      height: 400px; 
+      border-radius: 12px; 
+      margin-top: 20px;
+      border: 1px solid rgba(0, 212, 255, 0.3);
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+    
+    .route-summary {
+      position: absolute;
+      top: 34px;
+      left: 34px;
+      display: flex;
+      gap: 18px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: rgba(12, 12, 12, 0.8);
+      border: 1px solid rgba(0, 212, 255, 0.3);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    
+    .route-summary.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-10px);
+    }
+    
+    .route-summary .group {
+      min-width: 110px;
+    }
+    
+    .route-summary .label {
+      font-size: 11px;
+      color: rgba(255,255,255,0.6);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+    
+    .route-summary .value {
+      font-size: 20px;
+      font-weight: 700;
+      color: #00D4FF;
+    }
+    
+    .route-summary .sub {
+      font-size: 12px;
+      color: rgba(255,255,255,0.6);
+    }
+    
+    .location-input-wrapper {
+      position: relative;
+    }
+    /* Autocomplete suggestions (positioned inside .location-input-wrapper) */
+    .autocomplete-suggestions {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.04);
+      border-radius: 8px;
+      max-height: 220px;
+      overflow: auto;
+      z-index: 1200;
+      color: #fff;
+    }
+    .autocomplete-suggestions .item {
+      padding: 10px 12px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .autocomplete-suggestions .item:hover { background: rgba(255,255,255,0.02); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Share<span class="accent">the</span>Ride</div>
+    <div class="top-actions"><a class="btn ghost small" href="index.html">Home</a></div>
+  </header>
+
+  <main class="container">
+    <h2 style="color:#fff; margin-bottom: 20px;">Find Your Ride</h2>
+    
+    <div class="search-form">
+      <div class="search-row">
+        <div class="search-col">
+          <label>Start Location</label>
+          <div class="location-input-wrapper">
+            <input id="start" placeholder="Enter start location" autocomplete="off">
+          </div>
+        </div>
+        <div class="search-col">
+          <label>End Location</label>
+          <div class="location-input-wrapper">
+            <input id="end" placeholder="Enter end location" autocomplete="off">
+          </div>
+        </div>
+      </div>
+      <div style="text-align: right; margin-top: 10px;">
+        <button class="btn primary" onclick="searchRides()">Search Rides</button>
+      </div>
+    </div>
+    
+    <div class="map-wrapper">
+      <div id="map"></div>
+      <div id="route-summary" class="route-summary hidden">
+        <div class="group">
+          <div class="label">Distance</div>
+          <div class="value" id="route-distance">--</div>
+          <div class="sub">kms</div>
+        </div>
+        <div class="group">
+          <div class="label">ETA</div>
+          <div class="value" id="route-duration">--</div>
+          <div class="sub">via driving</div>
+        </div>
+        <div class="group">
+          <div class="label">Status</div>
+          <div class="value" id="route-status">Preview</div>
+          <div class="sub">live traffic</div>
+        </div>
+      </div>
+    </div>
+    
+    <h2 style="color:#fff; margin-top: 30px;">Available Rides</h2>
+    <div id="list"></div>
+  </main>
+
+  <script>
+    // Initialize Leaflet map, geocoding (Nominatim) and routing (OSRM)
+    let map;
+    let startMarker = null;
+    let endMarker = null;
+    let startPlace = null;
+    let endPlace = null;
+    let rideMarkers = [];
+    let routeLine = null;
+    const routeSummaryEl = document.getElementById('route-summary');
+    const routeDistanceEl = document.getElementById('route-distance');
+    const routeDurationEl = document.getElementById('route-duration');
+    const routeStatusEl = document.getElementById('route-status');
+
+    // Initialize map on DOMContentLoaded if container exists
+    window.addEventListener('DOMContentLoaded', initLeafletMap);
+
+    function initLeafletMap() {
+      const el = document.getElementById('map');
+      if (!el) return;
+
+      // Default center matches previous Google Maps center (New Delhi)
+      map = L.map('map', { zoomControl: false }).setView([28.6139, 77.2090], 10);
+
+      // OpenStreetMap tiles
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+      
+      // Move zoom controls to bottom-right to avoid overlap with overlays
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+      // Click on map: place start -> then end -> replace start
+      map.on('click', (e) => {
+        if (!startPlace) {
+          setStartFromLatLng(e.latlng);
+        } else if (!endPlace) {
+          setEndFromLatLng(e.latlng);
+        } else {
+          // replace start by default
+          setStartFromLatLng(e.latlng);
+        }
+      });
+
+      // Setup input handlers to geocode addresses and keep behavior similar to autocomplete
+      setupAutocomplete('start', 'start');
+      setupAutocomplete('end', 'end');
+
+      loadRides();
+    }
+
+    // Simple geocoding via Nominatim (no API key) - GLOBAL (no country restriction)
+    async function geocodeAddress(address) {
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&limit=1`;
+        const res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+        const data = await res.json();
+        if (data && data[0]) return L.latLng(parseFloat(data[0].lat), parseFloat(data[0].lon));
+      } catch (e) { console.warn('Geocode error', e); }
+      return null;
+    }
+
+    // DEBOUNCE helper to limit requests
+    function debounce(fn, wait) {
+      let t;
+      return function(...args) {
+        clearTimeout(t);
+        t = setTimeout(() => fn.apply(this, args), wait);
+      };
+    }
+
+    // Attach autocomplete (typeahead) to an input inside .location-input-wrapper
+    function attachAutocomplete(inputId, type) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      const wrapper = input.closest('.location-input-wrapper');
+      if (!wrapper) return;
+
+      // create suggestion container
+      let list = wrapper.querySelector('.autocomplete-suggestions');
+      if (!list) {
+        list = document.createElement('div');
+        list.className = 'autocomplete-suggestions';
+        wrapper.appendChild(list);
+      }
+
+      const fetchSuggestions = debounce(async (query) => {
+        if (!query || query.length < 2) { list.innerHTML = ''; return; }
+        try {
+          const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=6`;
+          const res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+          const data = await res.json();
+          list.innerHTML = '';
+          (data || []).forEach(p => {
+            const it = document.createElement('div');
+            it.className = 'item';
+            it.textContent = p.display_name;
+            it.dataset.lat = p.lat;
+            it.dataset.lon = p.lon;
+            it.addEventListener('click', () => {
+              input.value = p.display_name;
+              list.innerHTML = '';
+              const latlng = L.latLng(parseFloat(p.lat), parseFloat(p.lon));
+              if (type === 'start') setStartFromLatLng(latlng);
+              else setEndFromLatLng(latlng);
+            });
+            list.appendChild(it);
+          });
+        } catch (e) { console.warn('Suggest error', e); }
+      }, 300);
+
+      input.addEventListener('input', (e) => fetchSuggestions(e.target.value));
+
+      // Close suggestions on outside click
+      document.addEventListener('click', (ev) => {
+        if (!wrapper.contains(ev.target)) list.innerHTML = '';
+      });
+    }
+
+    // Replace previous simple setupAutocomplete with attachAutocomplete usage
+    function setupAutocomplete(inputId, type) { attachAutocomplete(inputId, type); }
+
+    function setStartFromLatLng(latlng, labelText) {
+      startPlace = { geometry: { location: latlng } };
+      if (startMarker) map.removeLayer(startMarker);
+      startMarker = createEndpointMarker(latlng, '#00ff00', 'S', '#000000');
+      map.panTo(latlng);
+      map.setZoom(13);
+      fitBoundsToRoute();
+      drawRouteBetweenPoints();
+    }
+
+    function setEndFromLatLng(latlng, labelText) {
+      endPlace = { geometry: { location: latlng } };
+      if (endMarker) map.removeLayer(endMarker);
+      endMarker = createEndpointMarker(latlng, '#ff0000', 'E', '#ffffff');
+      map.panTo(latlng);
+      map.setZoom(13);
+      fitBoundsToRoute();
+      drawRouteBetweenPoints();
+    }
+
+    function fitBoundsToRoute() {
+      if (!startPlace || !endPlace || !map) return;
+      const b = L.latLngBounds([startPlace.geometry.location, endPlace.geometry.location]);
+      map.fitBounds(b, { padding: [60, 60] });
+    }
+
+    function searchRides() {
+      const startInput = document.getElementById('start').value;
+      const endInput = document.getElementById('end').value;
+      loadRides(startInput, endInput);
+    }
+
+    function isWithinBangalore(text) {
+      const t = (text || '').toLowerCase();
+      return t.includes('bengaluru') || t.includes('bangalore');
+    }
+
+    async function loadRides(startFilter = '', endFilter = '') {
+      if (!map) return;
+      
+      // Build query parameters
+      const params = new URLSearchParams();
+      if (startFilter) params.append('start', startFilter);
+      if (endFilter) params.append('end', endFilter);
+      
+      const res = await fetch(`/api/rides?${params.toString()}`);
+      const rides = await res.json();
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+
+      rideMarkers.forEach(m => map.removeLayer(m));
+      rideMarkers = [];
+
+      if (!rides || rides.length === 0) {
+        list.innerHTML = '<div class="card">No rides found matching your criteria.</div>';
+        return;
+      }
+
+      rides.forEach(r => {
+        const timeStr = r.time ? new Date(r.time).toLocaleString() : 'Time not specified';
+        const priceStr = r.pricePerSeat ? `₹${r.pricePerSeat}` : 'Free';
+        
+        const el = document.createElement('div');
+        el.className = 'card';
+        el.innerHTML = `
+          <div style="display:flex; align-items:center; gap:14px;">
+            <div style="flex:1;">
+              <div style="font-weight:700; font-size:16px; margin-bottom:8px;">${r.start} → ${r.end}</div>
+              <div class="meta" style="margin-bottom:4px;">🕐 ${timeStr}</div>
+              ${r.car ? `<div class="meta" style="margin-bottom:4px;">🚗 ${r.car}</div>` : ''}
+              <div class="meta">👤 ${r.driverName || r.name || 'Driver'}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-weight:800; font-size:20px; color:#00D4FF; margin-bottom:4px;">${priceStr}</div>
+              <div class="meta" style="margin-bottom:8px;">${r.seatsLeft || 0} seat${r.seatsLeft !== 1 ? 's' : ''} left</div>
+              <div style="margin-top:8px;">
+                <button class="btn primary" onclick="joinRide('${r.id}')" ${(r.seatsLeft || 0) <= 0 ? 'disabled' : ''}>
+                  ${(r.seatsLeft || 0) > 0 ? 'Join' : 'Full'}
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+        list.appendChild(el);
+        addRideMarker(r);
+      });
+    }
+
+    async function addRideMarker(ride) {
+      let location;
+      
+      // Use stored coordinates if available
+      if (ride.startLat && ride.startLng) {
+        location = L.latLng(ride.startLat, ride.startLng);
+      } else {
+        // Otherwise geocode
+        location = await geocodeAddress(ride.start);
+      }
+      
+      if (!location) return;
+
+      const priceStr = ride.pricePerSeat ? `₹${ride.pricePerSeat}` : 'Free';
+      const popupContent = `
+        <div style="color:#000;min-width:180px;">
+          <strong>${ride.start} → ${ride.end}</strong><br>
+          <div style="margin-top:6px;">
+            Price: ${priceStr}<br>
+            Seats: ${ride.seatsLeft || 0}<br>
+            Driver: ${ride.driverName || ride.name || 'Unknown'}
+          </div>
+        </div>
+      `;
+
+      const icon = L.divIcon({
+        className: 'ride-marker',
+        html: `<div style="background:#00D4FF;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;font-size:16px">🚗</div>`,
+        iconSize: [28,28],
+        iconAnchor: [14,14]
+      });
+
+      const marker = L.marker(location, { icon }).addTo(map).bindPopup(popupContent);
+      rideMarkers.push(marker);
+    }
+
+    async function drawRouteBetweenPoints() {
+      if (!startPlace || !endPlace) {
+        clearRoute();
+        return;
+      }
+
+      const a = startPlace.geometry.location;
+      const b = endPlace.geometry.location;
+      const url = `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`;
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data || !data.routes || !data.routes[0]) {
+          clearRoute();
+          return;
+        }
+
+        const route = data.routes[0];
+        const coords = route.geometry.coordinates.map(c => [c[1], c[0]]);
+        if (routeLine) map.removeLayer(routeLine);
+        routeLine = L.polyline(coords, { color: '#00D4FF', weight: 5, opacity: 0.85 }).addTo(map);
+        const bounds = L.latLngBounds(coords);
+        map.fitBounds(bounds, { padding: [60, 60] });
+
+        showRouteSummary(route.distance, route.duration);
+      } catch (e) {
+        console.error('Routing error', e);
+        clearRoute();
+      }
+    }
+
+    function showRouteSummary(distanceMeters, durationSeconds) {
+      if (!routeSummaryEl) return;
+      routeDistanceEl.textContent = formatKilometers(distanceMeters);
+      routeDurationEl.textContent = formatDuration(durationSeconds);
+      routeStatusEl.textContent = 'Optimal';
+      routeSummaryEl.classList.remove('hidden');
+    }
+
+    function clearRoute() {
+      if (routeLine) {
+        map.removeLayer(routeLine);
+        routeLine = null;
+      }
+      if (routeSummaryEl) routeSummaryEl.classList.add('hidden');
+    }
+
+    function createEndpointMarker(latlng, fillColor, labelText, labelColor) {
+      const html = `<div style="background:${fillColor};width:28px;height:28px;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;color:${labelColor};font-weight:bold">${labelText}</div>`;
+      const icon = L.divIcon({ className: 'endpoint-icon', html, iconSize: [34,34], iconAnchor: [17,17] });
+      return L.marker(latlng, { icon }).addTo(map);
+    }
+
+    function formatKilometers(meters) {
+      if (meters === undefined || meters === null) return '--';
+      const kms = meters / 1000;
+      return kms < 100 ? kms.toFixed(1) : Math.round(kms).toString();
+    }
+
+    function formatDuration(seconds) {
+      if (seconds === undefined || seconds === null) return '--';
+      const minutes = Math.round(seconds / 60);
+      if (minutes < 60) return `${minutes} min`;
+      const hours = Math.floor(minutes / 60);
+      const mins = minutes % 60;
+      return `${hours}h ${mins}m`;
+    }
+
+    async function joinRide(id){
+      // Get user info if logged in
+      const userData = localStorage.getItem('user');
+      let userId = null;
+      let userName = null;
+      
+      if (userData) {
+        try {
+          const user = JSON.parse(userData);
+          userId = user.id;
+          userName = user.name;
+        } catch (e) {
+          console.error('Error parsing user data:', e);
+        }
+      }
+      
+      // Prepare headers
+      const headers = { 'Content-Type': 'application/json' };
+      if (userId) {
+        headers['x-user-id'] = userId;
+      }
+      if (userName) {
+        headers['x-user-name'] = userName;
+      }
+      
+      try {
+        const res = await fetch(`/api/rides/${id}/join`, {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify({
+            passengerName: userName || 'Guest',
+            passengerPhone: ''
+          })
+        });
+        
+        const data = await res.json();
+        
+        if (res.ok && data.success) {
+          alert(`Successfully joined the ride! ${data.seatsLeft} seat(s) remaining.`);
+          // Reload rides with current filters
+          const startInput = document.getElementById('start').value;
+          const endInput = document.getElementById('end').value;
+          loadRides(startInput, endInput);
+        } else {
+          alert(data.error || 'Unable to join ride. Please try again.');
+        }
+      } catch (error) {
+        console.error('Error joining ride:', error);
+        alert('Network error. Please try again.');
+      }
+    }
+    
+    const passengerName = localStorage.getItem("passengerName");
+    const passengerPhone = localStorage.getItem("passengerPhone");
+    console.log("Passenger:", passengerName, passengerPhone);
+  </script>
+
+<!-- Emergency Button -->
+<div class="emergency-btn" onclick="openEmergencyModal()" title="Emergency Help">
+    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/>
+    </svg>
+</div>
+
+<!-- Emergency Modal -->
+<div id="emergencyModal" class="emergency-modal">
+    <div class="emergency-modal-content">
+        <button class="emergency-close-btn" onclick="closeEmergencyModal()">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+            </svg>
+        </button>
+        <div class="emergency-modal-header">
+            <h2>
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="width: 32px; height: 32px; fill: #FF3B30;">
+                    <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/>
+                </svg>
+                Emergency Help
+            </h2>
+            <p>Choose an option to get immediate assistance</p>
+        </div>
+        <div class="emergency-options">
+            <button class="emergency-option-btn primary-emergency" onclick="callEmergency()">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>
+                </svg>
+                Call Emergency (100/911)
+            </button>
+            <button class="emergency-option-btn secondary-emergency" onclick="shareLocation()">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                </svg>
+                Share My Location
+            </button>
+            <button class="emergency-option-btn secondary-emergency" onclick="contactTrustedContact()">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
+                </svg>
+                Contact Trusted Contact
+            </button>
+        </div>
+        <button class="emergency-option-btn secondary-emergency" onclick="closeEmergencyModal()" style="margin-top: 8px;">
+            Cancel
+        </button>
+    </div>
+</div>
+
+<script src="emergency.js"></script>
+<script>
+    document.getElementById('emergencyModal').addEventListener('click', function(e) {
+        if (e.target === this) closeEmergencyModal();
+    });
+</script>
+
+</body>
+</html>
