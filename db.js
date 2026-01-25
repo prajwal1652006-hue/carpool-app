@@ -1,33 +1,90 @@
 const mysql = require('mysql2/promise');
-require('dotenv').config();
+// Load dotenv only in development (Railway uses environment variables directly)
+if (process.env.NODE_ENV !== 'production') {
+  require('dotenv').config();
+}
 
-// Create MySQL connection pool
-const pool = mysql.createPool({
-  host: process.env.DB_HOST || 'localhost',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'carpool_db',
-  port: process.env.DB_PORT || 3306,
+// Validate required environment variables for production
+function validateDatabaseConfig() {
+  const required = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME'];
+  const missing = required.filter(key => !process.env[key]);
+  
+  if (missing.length > 0) {
+    console.error('Missing required database environment variables:', missing.join(', '));
+    console.error('Please set DB_HOST, DB_USER, DB_PASSWORD, and DB_NAME');
+    throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
+  }
+}
+
+// Validate config before creating pool (only in production)
+if (process.env.NODE_ENV === 'production') {
+  validateDatabaseConfig();
+}
+
+// Get database config with fallbacks for development only
+// Production (Railway): Must use environment variables (validated above)
+// Development: Allow localhost fallbacks for local testing
+const isProduction = process.env.NODE_ENV === 'production';
+const dbConfig = {
+  host: process.env.DB_HOST || (isProduction ? null : 'localhost'),
+  user: process.env.DB_USER || (isProduction ? null : 'root'),
+  password: process.env.DB_PASSWORD || (isProduction ? null : ''),
+  database: process.env.DB_NAME || (isProduction ? null : 'carpool_db'),
+  port: parseInt(process.env.DB_PORT) || 3306,
   waitForConnections: true,
   connectionLimit: 10,
-  queueLimit: 0
-});
+  queueLimit: 0,
+  // Add connection timeout and retry settings for Railway
+  connectTimeout: 60000,
+  acquireTimeout: 60000,
+  timeout: 60000
+};
+
+// Create MySQL connection pool using environment variables
+const pool = mysql.createPool(dbConfig);
+
+// Test database connection
+async function testConnection() {
+  try {
+    const connection = await pool.getConnection();
+    await connection.ping();
+    connection.release();
+    console.log('Database connection test successful');
+    return true;
+  } catch (error) {
+    console.error('Database connection test failed:', error.message);
+    throw error;
+  }
+}
 
 // Initialize database and create tables if they don't exist
 async function initializeDatabase() {
   try {
-    // Create database if it doesn't exist
-    const connection = await mysql.createConnection({
-      host: process.env.DB_HOST || 'localhost',
-      user: process.env.DB_USER || 'root',
-      password: process.env.DB_PASSWORD || '',
-      port: process.env.DB_PORT || 3306
-    });
+    // Test connection first
+    await testConnection();
 
-    await connection.query(`CREATE DATABASE IF NOT EXISTS ${process.env.DB_NAME || 'carpool_db'}`);
-    await connection.end();
+    // In production (Railway), database usually already exists
+    // Only create database if not in production
+    if (process.env.NODE_ENV !== 'production') {
+      try {
+        const dbName = process.env.DB_NAME || 'carpool_db';
+        const connection = await mysql.createConnection({
+          host: process.env.DB_HOST || 'localhost',
+          user: process.env.DB_USER || 'root',
+          password: process.env.DB_PASSWORD || '',
+          port: parseInt(process.env.DB_PORT) || 3306
+        });
 
-    // Create tables
+        await connection.query(`CREATE DATABASE IF NOT EXISTS ${dbName}`);
+        await connection.end();
+        console.log(`Database ${dbName} ready`);
+      } catch (dbError) {
+        // Database might already exist, continue to table creation
+        console.log('Database creation skipped (may already exist)');
+      }
+    }
+
+    // Create tables (these will work whether DB was just created or already existed)
     await pool.query(`
       CREATE TABLE IF NOT EXISTS users (
         id VARCHAR(255) PRIMARY KEY,
@@ -96,10 +153,12 @@ async function initializeDatabase() {
       )
     `);
 
-    console.log('Database initialized successfully');
+    console.log('Database initialized successfully - all tables ready');
   } catch (error) {
-    console.error('Error initializing database:', error);
-    throw error;
+    console.error('Error initializing database:', error.message);
+    console.error('Stack trace:', error.stack);
+    // Re-throw with more context for Railway logs
+    throw new Error(`Database initialization failed: ${error.message}`);
   }
 }
 

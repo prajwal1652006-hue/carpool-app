@@ -3,10 +3,15 @@ const path = require('path');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-require('dotenv').config();
+// Load dotenv only in development (Railway uses environment variables directly)
+if (process.env.NODE_ENV !== 'production') {
+  require('dotenv').config();
+}
 const { pool, initializeDatabase } = require('./db');
 
 const app = express();
+// Railway sets PORT environment variable - use it directly
+// Fallback to 3124 only for local development
 const port = process.env.PORT || 3124;
 
 // JWT Secret - In production, use environment variable
@@ -1273,23 +1278,42 @@ app.get('*', (req, res) => {
 // START SERVER
 // ============================================
 
-// Initialize database and start server
+// Initialize database and start server with graceful error handling
 initializeDatabase()
   .then(() => {
-    app.listen(port, () => {
+    // Listen on 0.0.0.0 to accept connections from Railway's network
+    // Railway requires binding to 0.0.0.0, not localhost
+    const host = process.env.NODE_ENV === 'production' ? '0.0.0.0' : 'localhost';
+    
+    app.listen(port, host, () => {
       console.log('='.repeat(50));
-      console.log(`Unified server running on http://localhost:${port}`);
+      console.log(`Server running on ${host}:${port}`);
+      console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
       console.log('='.repeat(50));
-      console.log('Frontend: http://localhost:' + port);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('Frontend: http://localhost:' + port);
+      }
       console.log('API Routes:');
       console.log('  Auth: /auth/signup, /auth/login, /auth/logout');
       console.log('  Rides: /rides/create, /api/rides, /api/rides/search');
       console.log('  Bookings: /api/bookings, /api/bookings/:id/cancel');
       console.log('  My Rides: GET /api/my-rides');
       console.log('Database: MySQL');
+      console.log('Database Host: ' + (process.env.DB_HOST || 'not set'));
     });
   })
   .catch((error) => {
-    console.error('Failed to initialize database:', error);
+    console.error('='.repeat(50));
+    console.error('FATAL: Failed to start server');
+    console.error('='.repeat(50));
+    console.error('Error:', error.message);
+    console.error('Stack:', error.stack);
+    console.error('');
+    console.error('Please check:');
+    console.error('  1. Database environment variables are set (DB_HOST, DB_USER, DB_PASSWORD, DB_NAME)');
+    console.error('  2. Database server is accessible from this host');
+    console.error('  3. Database credentials are correct');
+    console.error('='.repeat(50));
+    // Exit with error code for Railway to detect deployment failure
     process.exit(1);
   });
