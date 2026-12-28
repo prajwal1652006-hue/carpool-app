@@ -1,4 +1,4 @@
-# Carpool App
+﻿# Carpool App
 
 A full-stack carpool application built with Node.js, Express, MySQL, and vanilla JavaScript.
 
@@ -46,12 +46,12 @@ Create a `.env` file in the `carpool-app` directory:
 # MySQL Database Configuration
 DB_HOST=localhost
 DB_USER=root
-DB_PASSWORD=your_mysql_password_here
+DB_PASSWORD=
 DB_NAME=carpool_db
 DB_PORT=3306
 
 # JWT Secret
-JWT_SECRET=carpool_secret_key_2024_secure
+JWT_SECRET=
 
 # Server Port
 PORT=3124
@@ -117,21 +117,25 @@ npm run dev
 
 ```
 carpool-app/
-├── server.js          # Express server and API routes
-├── db.js              # MySQL database connection and initialization
-├── package.json       # Dependencies and scripts
-├── public/            # Frontend files
-│   ├── index.html     # Main page
-│   ├── login.html     # Login page
-│   ├── signup.html    # Signup page
-│   ├── search.html    # Search rides page
-│   ├── offer.html     # Offer ride page
-│   ├── my-rides.html  # My rides page
-│   ├── my-bookings.html # My bookings page
-│   └── app-client.js  # Frontend JavaScript
-└── README.md          # This file
+â”œâ”€â”€ server.js          # Express server and API routes
+â”œâ”€â”€ db.js              # MySQL database connection and initialization
+â”œâ”€â”€ package.json       # Dependencies and scripts
+â”œâ”€â”€ public/            # Frontend files
+â”‚   â”œâ”€â”€ index.html     # Main page
+â”‚   â”œâ”€â”€ login.html     # Login page
+â”‚   â”œâ”€â”€ signup.html    # Signup page
+â”‚   â”œâ”€â”€ search.html    # Search rides page
+â”‚   â”œâ”€â”€ offer.html     # Offer ride page
+â”‚   â”œâ”€â”€ my-rides.html  # My rides page
+â”‚   â”œâ”€â”€ my-bookings.html # My bookings page
+â”‚   â””â”€â”€ app-client.js  # Frontend JavaScript
+â””â”€â”€ README.md          # This file
 ```
 
 ## License
 
 ISC
+
+## Local setup notes
+
+For a local MySQL run, copy `.env.example` to `.env`, then fill in the database account, database name, port, server port, and a long random `JWT_SECRET`. Keep `.env` out of Git. In development, the server creates the configured database and tables at startup when the MySQL account has permission. In production, provision the database first and set the environment variables in the host's secret/configuration settings.
