@@ -1,4 +1,4 @@
-# GitHub Setup & Deployment Guide
+﻿# GitHub Setup & Deployment Guide
 
 ## Step 1: Push to GitHub
 
@@ -20,7 +20,7 @@ After creating the repository, GitHub will show you commands. Run these in your 
 cd carpool-app
 git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO_NAME.git
 git branch -M main
-git push -u origin main
+git push -u origin <your-branch>
 ```
 
 Replace `YOUR_USERNAME` and `YOUR_REPO_NAME` with your actual GitHub username and repository name.
@@ -29,7 +29,7 @@ Replace `YOUR_USERNAME` and `YOUR_REPO_NAME` with your actual GitHub username an
 
 You have several options to deploy and run your app:
 
-### Option A: Deploy to Railway (Recommended - Easy & Free)
+### Option A: Deploy to Railway (optional)
 
 1. Go to [Railway.app](https://railway.app)
 2. Sign up with GitHub
@@ -51,7 +51,7 @@ You have several options to deploy and run your app:
 
 1. Go to [Render.com](https://render.com)
 2. Sign up with GitHub
-3. Click "New +" → "Web Service"
+3. Click "New +" â†’ "Web Service"
 4. Connect your GitHub repository
 5. Settings:
    - Build Command: `npm install`
@@ -59,12 +59,12 @@ You have several options to deploy and run your app:
 6. Add environment variables (same as Railway)
 7. Deploy!
 
-### Option C: Deploy to Heroku
+### Option C: Deploy to Heroku (paid platform)
 
 1. Install Heroku CLI: https://devcenter.heroku.com/articles/heroku-cli
 2. Login: `heroku login`
 3. Create app: `heroku create your-app-name`
-4. Add MySQL addon: `heroku addons:create cleardb:ignite`
+5. Provision a currently available MySQL add-on, then configure DB_HOST, DB_USER, DB_PASSWORD, DB_NAME, and DB_PORT as app config variables.
 5. Set environment variables:
    ```bash
    heroku config:set JWT_SECRET=your_secret_key
@@ -80,10 +80,10 @@ To run locally on your machine:
    ```env
    DB_HOST=localhost
    DB_USER=root
-   DB_PASSWORD=your_mysql_password
+DB_PASSWORD=
    DB_NAME=carpool_db
    DB_PORT=3306
-   JWT_SECRET=carpool_secret_key_2024_secure
+JWT_SECRET=
    PORT=3124
    ```
 3. Install dependencies: `npm install`
@@ -103,3 +103,5 @@ To run locally on your machine:
 - **Railway**: https://railway.app
 - **Render**: https://render.com
 - **Heroku**: https://heroku.com
+
+Railway's Free plan currently has a monthly usage allowance and services sleep when idle. Check its current plan limits before deploying.

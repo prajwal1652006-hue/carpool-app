@@ -1,4 +1,4 @@
-# MySQL Database Setup
+﻿# MySQL Database Setup
 
 This application now uses MySQL as the backend database instead of JSON files.
 
@@ -10,12 +10,12 @@ Create a `.env` file in the `carpool-app` directory with the following content:
 # MySQL Database Configuration
 DB_HOST=localhost
 DB_USER=root
-DB_PASSWORD=your_mysql_password_here
+DB_PASSWORD=
 DB_NAME=carpool_db
 DB_PORT=3306
 
 # JWT Secret
-JWT_SECRET=carpool_secret_key_2024_secure
+JWT_SECRET=
 
 # Server Port
 PORT=3124
@@ -27,7 +27,7 @@ PORT=3124
 
 Example:
 ```env
-DB_PASSWORD=MySecurePassword123
+DB_PASSWORD=
 ```
 
 ## Database Setup
@@ -48,3 +48,7 @@ The database and tables will be created automatically when you start the server 
 
 The server will automatically initialize the database on startup.
 
+
+## Safer local configuration
+
+From this folder, run `npm install`, copy `.env.example` to `.env`, and set each variable locally. Do not commit `.env`; use the deployment platform's environment-variable settings for hosted runs.
